@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Portal Hand Game</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: black;
+      font-family: Arial;
+    }
+
+    canvas {
+      position: fixed;
+      width: 100%;
+      height: 100vh;
+    }
+
+    #ui {
+      position: fixed;
+      top: 15px;
+      left: 15px;
+      color: cyan;
+      z-index: 10;
+      text-shadow: 0 0 10px cyan;
+    }
+
+    #startBtn {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 15px 25px;
+      font-size: 18px;
+      border: none;
+      border-radius: 10px;
+      background: cyan;
+      cursor: pointer;
+      z-index: 20;
+    }
+
+    video {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="ui">
+  <h2>🌀 Portal Catch Game</h2>
+  <p id="score">Score: 0</p>
+</div>
+
+<button id="startBtn">Start Game 🎮</button>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+let portalX = canvas.width/2;
+let portalY = canvas.height/2;
+let score = 0;
+
+let orb = {
+  x: Math.random()*canvas.width,
+  y: -50,
+  r: 20,
+  speed: 4
+};
+
+function drawPortal() {
+  ctx.beginPath();
+  ctx.arc(portalX, portalY, 90, 0, Math.PI*2);
+  ctx.strokeStyle = "cyan";
+  ctx.lineWidth = 4;
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = "cyan";
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+function drawOrb() {
+  ctx.beginPath();
+  ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI*2);
+  ctx.fillStyle = "yellow";
+  ctx.fill();
+}
+
+function collision() {
+  let dx = orb.x - portalX;
+  let dy = orb.y - portalY;
+  let dist = Math.sqrt(dx*dx + dy*dy);
+
+  if(dist < 90) {
+    score++;
+    document.getElementById("score").innerText="Score: "+score;
+
+    orb.x = Math.random()*canvas.width;
+    orb.y = -50;
+    orb.speed += 0.3;
+  }
+
+  if(orb.y > canvas.height+50) {
+    score = 0;
+    orb.speed = 4;
+    orb.y = -50;
+    orb.x = Math.random()*canvas.width;
+    document.getElementById("score").innerText="Score: 0";
+  }
+}
+
+function animate() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  drawPortal();
+
+  orb.y += orb.speed;
+  drawOrb();
+  collision();
+
+  requestAnimationFrame(animate);
+}
+
+let camera;
+
+document.getElementById("startBtn").onclick = () => {
+  document.getElementById("startBtn").style.display="none";
+
+  const video = document.getElementById("video");
+
+  const hands = new Hands({
+    locateFile: file =>
+      `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+  });
+
+  hands.setOptions({
+    maxNumHands: 1,
+    minDetectionConfidence: 0.7,
+    minTrackingConfidence: 0.7
+  });
+
+  hands.onResults(res => {
+    if(res.multiHandLandmarks.length > 0) {
+      let tip = res.multiHandLandmarks[0][8];
+      portalX = tip.x * canvas.width;
+      portalY = tip.y * canvas.height;
+    }
+  });
+
+  camera = new Camera(video,{
+    onFrame: async ()=>{
+      await hands.send({image: video});
+    },
+    width: 640,
+    height: 480
+  });
+
+  camera.start();
+  animate();
+};
+</script>
+
+</body>
+</html>
